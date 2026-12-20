@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>MiniNova — раскладка памяти</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <div class="brand">MiniNova</div>
+  <div id="conn" class="conn off">не подключено</div>
+  <button id="btnConnect">Подключить</button>
+  <button id="btnGrab" title="Прочитать звук, который сейчас играет синтезатор, и открыть его в редакторе">Взять текущий звук</button>
+  <button id="btnCapture" hidden></button>
+  <div id="job" class="job" hidden><div class="bar"><div></div></div><span></span></div>
+  <div class="spacer"></div>
+  <label class="chk" title="При выборе патча он сразу звучит (уходит в edit buffer, память не меняется)"><input type="checkbox" id="autoAudition" checked> слушать при выборе</label>
+  <button id="btnHelp" class="ghost">Справка</button>
+</header>
+
+<main>
+  <!-- ПАКИ -->
+  <section id="packs">
+    <div class="pane-head">
+      <select id="packSelect"></select>
+      <input id="search" type="search" placeholder="Поиск во всех паках…">
+    </div>
+    <div class="pane-sub">
+      <span id="packInfo" class="muted"></span>
+      <span class="spacer"></span>
+      <button id="packSave" class="mini" hidden>Сохранить файл</button>
+    </div>
+    <div id="packList" class="list" tabindex="0"></div>
+    <div class="pane-foot">
+      <button id="btnPlace" class="primary" title="Положить выделенные патчи подряд, начиная с выбранного слота (Enter)">→ в раскладку</button>
+      <button id="btnPlaceAll" title="Положить весь пак подряд, начиная с выбранного слота">весь пак →</button>
+      <span id="placeHint" class="muted"></span>
+    </div>
+  </section>
+
+  <!-- РАСКЛАДКА -->
+  <section id="layout">
+    <div class="pane-head">
+      <div class="title">Память MiniNova</div>
+      <span id="layInfo" class="muted"></span>
+      <span class="spacer"></span>
+      <button id="btnRead" title="Прочитать все 384 слота из синтезатора и сохранить бэкап в backups/">Прочитать из синта</button>
+      <button id="btnRevertSel" title="Вернуть выделенные слоты к тому, что сейчас в синтезаторе (Del)">Вернуть выделенные</button>
+      <button id="btnRevertAll">Сбросить все изменения</button>
+      <button id="btnSaveLayout" title="Сохранить все 384 слота раскладки в .syx">Раскладку → файл</button>
+      <button id="btnWrite" class="warn">Записать изменения</button>
+    </div>
+    <div id="banks"></div>
+  </section>
+</main>
+
+<!-- РЕДАКТОР (выезжает справа) -->
+<aside id="editor" hidden>
+  <div class="pane-head">
+    <input id="pName" maxlength="16" spellcheck="false">
+    <span id="pOrigin" class="muted"></span>
+    <span class="spacer"></span>
+    <label class="chk" title="Каждое изменение сразу отправляется в edit buffer"><input type="checkbox" id="live" checked> вживую</label>
+    <button id="eSend">▶ Слушать</button>
+    <button id="eRevert">Отменить правки</button>
+    <button id="ePlace" title="Положить этот звук в выбранный слот раскладки">→ в выбранный слот</button>
+    <button id="eClose" class="ghost" title="Закрыть (Esc)">✕</button>
+  </div>
+  <nav id="tabs"></nav>
+  <div id="panel"></div>
+</aside>
+
+<footer><details><summary>Журнал</summary><pre id="log"></pre></details></footer>
+
+<dialog id="dlg">
+  <form method="dialog">
+    <h3 id="dlgTitle"></h3>
+    <div id="dlgBody"></div>
+    <div class="dlg-actions">
+      <button value="cancel" formnovalidate>Отмена</button>
+      <button value="ok" id="dlgOk" class="warn">OK</button>
+    </div>
+  </form>
+</dialog>
+
+<script src="codec.js"></script>
+<script src="editor.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
