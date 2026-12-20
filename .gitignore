@@ -1,28 +1,28 @@
-# сборка
+# build output
 /bin/
 *.test
 *.out
 
-# патчи, паки и всё, что связано с ними (у каждого свои, часть — чужие и платные)
+# patches, packs and their docs (everyone has their own; some are third-party or paid)
 *.syx
 *.rtf
 DanielFisherSoundPack/
 
-# данные утилиты: бэкапы памяти синтезатора, кэш, корзина, принятые дампы
+# tool data: synth memory backups, cache, trash, received dumps
 /backups/
 /captures/
 /.mininova/
 *.tmp
 
-# свои банки и звуки храним в репозитории (исключение из правила *.syx выше)
+# keep your own banks and sounds in the repo (exception to the *.syx rule above)
 !/my-banks/**/*.syx
 
-# установщики и архивы
+# installers and archives
 *.dmg
 *.zip
 *.pkg
 
-# macOS и редакторы
+# macOS and editors
 .DS_Store
 ._*
 .idea/
@@ -30,5 +30,5 @@ DanielFisherSoundPack/
 *.swp
 *~
 
-# Node (если появятся зависимости для тестов)
+# Node (in case test dependencies appear)
 node_modules/

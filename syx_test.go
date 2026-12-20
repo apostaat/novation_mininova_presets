@@ -22,13 +22,13 @@ func TestSplitAndParse(t *testing.T) {
 	data := append(append(append([]byte{0x00}, a...), 0xF0, 0x7E, 0xF7), b...)
 	msgs := SplitSysex(data)
 	if len(msgs) != 3 {
-		t.Fatalf("сообщений %d, ожидалось 3", len(msgs))
+		t.Fatalf("%d messages, expected 3", len(msgs))
 	}
 	if !IsPatch(msgs[0]) || IsPatch(msgs[1]) || !IsPatch(msgs[2]) {
-		t.Fatal("неверная классификация")
+		t.Fatal("wrong classification")
 	}
 	if PatchName(msgs[2]) != "Two" {
-		t.Fatalf("имя %q", PatchName(msgs[2]))
+		t.Fatalf("name %q", PatchName(msgs[2]))
 	}
 }
 
@@ -43,18 +43,18 @@ func TestHeaders(t *testing.T) {
 		t.Fatalf("slot header % x", s[:15])
 	}
 	if !SamePatchContent(p, s) || p[11] != 3 {
-		t.Fatal("тело патча изменилось или исходник испорчен")
+		t.Fatal("patch body changed or source was modified")
 	}
-	// синтезатор подставляет арпеджиатор по умолчанию — это не расхождение
+	// the synth substitutes default arpeggiator values — that is not a mismatch
 	p[324], p[325], p[326] = 0, 0, 0
 	got := clonePatch(p)
 	got[324], got[325], got[326] = 50, 47, 127
 	if !SamePatchContent(p, got) {
-		t.Fatal("подстановка арпеджиатора должна игнорироваться")
+		t.Fatal("arpeggiator substitution must be ignored")
 	}
 	got[200] ^= 1
 	if SamePatchContent(p, got) {
-		t.Fatal("реальное расхождение не замечено")
+		t.Fatal("a real mismatch went unnoticed")
 	}
 	if SlotLabel(2, 7) != "C007" {
 		t.Fatal(SlotLabel(2, 7))
@@ -63,10 +63,10 @@ func TestHeaders(t *testing.T) {
 
 func TestSetNameSanitizes(t *testing.T) {
 	p := fakePatch(1, 0, "")
-	SetPatchName(p, "Привет")
+	SetPatchName(p, "Héllo wörld")
 	for _, c := range p[NameOff : NameOff+NameLen] {
 		if c < 32 || c > 126 {
-			t.Fatalf("непечатный байт %x", c)
+			t.Fatalf("non-printable byte %x", c)
 		}
 	}
 	if err := ValidatePatch(p); err != nil {
@@ -78,10 +78,10 @@ func TestValidateRejects(t *testing.T) {
 	p := fakePatch(1, 0, "x")
 	p[100] = 0x80
 	if ValidatePatch(p) == nil {
-		t.Fatal("байт > 0x7F должен отклоняться")
+		t.Fatal("a byte > 0x7F must be rejected")
 	}
 	if ValidatePatch(p[:100]) == nil {
-		t.Fatal("короткое сообщение должно отклоняться")
+		t.Fatal("a short message must be rejected")
 	}
 }
 
@@ -95,33 +95,33 @@ func TestSaveFileAndResolve(t *testing.T) {
 	if err != nil || lf.Count != 2 || lf.Patches[1].Name != "B" {
 		t.Fatalf("%v %+v", err, lf)
 	}
-	// повторное сохранение кладёт старую версию в корзину
+	// saving again moves the old version to the trash
 	if err := a.SaveFile("my-banks/test.syx", [][]byte{fakePatch(1, 0, "C")}); err != nil {
 		t.Fatal(err)
 	}
 	trash, _ := os.ReadDir(filepath.Join(dir, stateDir, "trash"))
 	if len(trash) != 1 {
-		t.Fatalf("в корзине %d файлов", len(trash))
+		t.Fatalf("%d files in trash", len(trash))
 	}
 	for _, bad := range []string{"../x.syx", "/etc/x.syx", "a/../../x.syx"} {
 		if _, err := a.resolve(bad); err == nil {
-			t.Fatalf("путь %q должен отклоняться", bad)
+			t.Fatalf("path %q must be rejected", bad)
 		}
 	}
 	files, _ := a.ScanLibrary()
 	if len(files) != 1 || files[0].Path != "my-banks/test.syx" {
-		t.Fatalf("библиотека %+v", files)
+		t.Fatalf("library %+v", files)
 	}
 }
 
-// Все реальные паки в папке должны разбираться.
+// Every real pack in the folder must parse.
 func TestRealPacks(t *testing.T) {
 	matches, _ := filepath.Glob("*.syx")
 	more, _ := filepath.Glob("*/*.syx")
 	for _, f := range append(matches, more...) {
 		patches, _, err := ReadSyxFile(f)
 		if err != nil || len(patches) == 0 {
-			t.Errorf("%s: %v, патчей %d", f, err, len(patches))
+			t.Errorf("%s: %v, %d patches", f, err, len(patches))
 		}
 		for i, p := range patches {
 			if err := ValidatePatch(p); err != nil {

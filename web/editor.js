@@ -1,7 +1,7 @@
 'use strict';
 /* global Codec */
-// Панель параметров патча: вкладки, разделы, ползунки/списки, история правок (undo/redo).
-// Используется и раскладкой (app.js), и пультом (synth.js).
+// Patch parameter panel: tabs, sections, sliders/dropdowns, edit history (undo/redo).
+// Used by both the memory layout (app.js) and the console (synth.js).
 (function (root) {
   const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
 
@@ -16,7 +16,7 @@
       renderTabs(); renderPanel();
     }
 
-    // правки, идущие подряд (движение ползунка), склеиваются в один шаг истории
+    // consecutive edits (dragging a slider) are merged into a single history step
     function snapshot() {
       if (!groupOpen) { ed.undo.push(Uint8Array.from(ed.bytes)); if (ed.undo.length > 200) ed.undo.shift(); ed.redo = []; groupOpen = true; }
       clearTimeout(groupTimer); groupTimer = setTimeout(() => { groupOpen = false; }, 400);
@@ -54,14 +54,14 @@
     function paramRow(p) {
       const row = el('div', 'prow'), v = Codec.get(p, ed.bytes), bd = Codec.bounds(p);
       const lab = el('label', '', Codec.labelOf(p));
-      lab.title = `${p.id} (байт ${p.b}). Двойной клик — вернуть исходное значение`;
+      lab.title = `${p.id} (byte ${p.b}). Double-click to restore the original value`;
       row.append(lab);
       const mark = () => row.classList.toggle('changed', Codec.get(p, ed.bytes) !== Codec.get(p, ed.orig));
       let sync;
       if (p.enum) {
         const sel = el('select');
         for (let i = bd.lo; i <= bd.hi; i++) { const o = el('option', '', p.enum[i] || '#' + i); o.value = i; sel.append(o); }
-        if (v < bd.lo || v > bd.hi) { const o = el('option', '', '#' + v + ' (вне таблицы)'); o.value = v; sel.prepend(o); }
+        if (v < bd.lo || v > bd.hi) { const o = el('option', '', '#' + v + ' (outside the table)'); o.value = v; sel.prepend(o); }
         sel.value = v;
         sel.onchange = () => { set(p, +sel.value); mark(); };
         sync = () => { sel.value = Codec.get(p, ed.bytes); };

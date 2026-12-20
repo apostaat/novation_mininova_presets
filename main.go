@@ -1,5 +1,5 @@
-// mininova — библиотекарь и редактор патчей Novation MiniNova.
-// Запуск: make run (откроется браузер на http://127.0.0.1:8765).
+// mininova is a patch librarian and editor for the Novation MiniNova.
+// Run: make run (opens a browser at http://127.0.0.1:8765).
 package main
 
 import (
@@ -16,10 +16,10 @@ import (
 )
 
 func main() {
-	dir := flag.String("dir", ".", "папка с .syx-файлами (библиотека, бэкапы)")
-	addr := flag.String("addr", "127.0.0.1:8765", "адрес веб-интерфейса")
-	noBrowser := flag.Bool("no-browser", false, "не открывать браузер")
-	page := flag.String("open", "/", "какую страницу открыть: / — раскладка, /synth.html — пульт")
+	dir := flag.String("dir", ".", "folder with .syx files (library, backups)")
+	addr := flag.String("addr", "127.0.0.1:8765", "web UI address")
+	noBrowser := flag.Bool("no-browser", false, "do not open a browser")
+	page := flag.String("open", "/", "page to open: / is the memory layout, /synth.html is the console")
 	flag.Parse()
 
 	root, err := filepath.Abs(*dir)
@@ -30,16 +30,16 @@ func main() {
 
 	app := NewApp(root)
 	if err := app.Connect(); err != nil {
-		app.logf("синтезатор пока не найден: %v", err)
+		app.logf("synth not found yet: %v", err)
 	}
 
 	ln, err := net.Listen("tcp", *addr)
 	if err != nil {
-		log.Fatalf("не удалось занять %s: %v (утилита уже запущена?)", *addr, err)
+		log.Fatalf("could not listen on %s: %v (is the tool already running?)", *addr, err)
 	}
 	url := "http://" + ln.Addr().String()
-	log.Printf("библиотека: %s", root)
-	log.Printf("интерфейс: %s  (Ctrl+C — выход)", url)
+	log.Printf("library: %s", root)
+	log.Printf("UI: %s  (Ctrl+C to quit)", url)
 	if !*noBrowser {
 		_ = exec.Command("open", url+*page).Start()
 	}

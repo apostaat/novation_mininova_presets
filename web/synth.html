@@ -1,32 +1,32 @@
 <!DOCTYPE html>
-<html lang="ru">
+<html lang="en">
 <head>
 <meta charset="utf-8">
-<title>MiniNova — пульт</title>
+<title>MiniNova — console</title>
 <link rel="stylesheet" href="style.css">
 <link rel="stylesheet" href="synth.css">
 </head>
 <body class="synth">
 <header>
-  <div class="brand">MiniNova · пульт</div>
-  <div id="conn" class="conn off">не подключено</div>
-  <button id="btnConnect">Подключить</button>
+  <div class="brand">MiniNova · console</div>
+  <div id="conn" class="conn off">not connected</div>
+  <button id="btnConnect">Connect</button>
   <div class="seg" id="mode">
-    <button data-mode="free" class="act" title="Крутим звук, а куда сохранить, решаем потом">Свободно</button>
-    <button data-mode="slot" title="Сразу выбираем слот, который будем перезаписывать">В слот</button>
+    <button data-mode="free" class="act" title="Tweak the sound and decide later where to save it">Free</button>
+    <button data-mode="slot" title="Pick the slot to overwrite up front">To slot</button>
   </div>
   <div id="freeBar" class="bar-group">
-    <button id="btnFromBuffer" title="Взять звук, который сейчас играет синтезатор (с учётом покрученных на нём ручек)">Взять текущий звук</button>
-    <button id="btnFromSlot">Из слота…</button>
-    <button id="btnFromPack">Из пака…</button>
-    <button id="btnSaveFree" class="warn">Сохранить…</button>
+    <button id="btnFromBuffer" title="Grab the sound the synth is playing right now (including any knob tweaks made on it)">Grab current sound</button>
+    <button id="btnFromSlot">From slot…</button>
+    <button id="btnFromPack">From pack…</button>
+    <button id="btnSaveFree" class="warn">Save…</button>
   </div>
   <div id="slotBar" class="bar-group" hidden>
     <select id="tBank"><option value="0">A</option><option value="1">B</option><option value="2">C</option></select>
     <input id="tSlot" type="number" min="0" max="127" value="0">
     <span id="tName" class="muted"></span>
-    <button id="btnLoadSlot" title="Прочитать слот из синтезатора и начать его крутить">Загрузить слот</button>
-    <button id="btnSaveSlot" class="warn" disabled>Сохранить в слот</button>
+    <button id="btnLoadSlot" title="Read the slot from the synth and start tweaking it">Load slot</button>
+    <button id="btnSaveSlot" class="warn" disabled>Save to slot</button>
   </div>
   <div id="job" class="job" hidden><div class="bar"><div></div></div><span></span></div>
 </header>
@@ -35,25 +35,25 @@
   <input id="pName" maxlength="16" spellcheck="false" placeholder="—" disabled>
   <span id="pOrigin" class="muted"></span>
   <span class="spacer"></span>
-  <label class="chk" title="Каждое изменение сразу отправляется в синтезатор (edit buffer, память не меняется)"><input type="checkbox" id="live" checked> вживую</label>
-  <button id="btnUndo" title="Отменить (Cmd+Z)">↶</button>
-  <button id="btnRedo" title="Повторить (Shift+Cmd+Z)">↷</button>
-  <button id="btnCompare" title="Переключить синтезатор на исходный звук и обратно (клавиша `)">A/B: правка</button>
-  <button id="btnRevert" title="Вернуть все параметры к исходным">Сбросить правки</button>
-  <span class="kbd muted" id="kbdInfo" title="Клавиши A W S E D F T G Y H U J K O L P играют ноты на MiniNova; Z/X — октава; Esc — заглушить">♪ клавиатура: A…L, Z/X октава, Esc</span>
+  <label class="chk" title="Every change is sent to the synth right away (edit buffer, memory is not changed)"><input type="checkbox" id="live" checked> live</label>
+  <button id="btnUndo" title="Undo (Cmd+Z)">↶</button>
+  <button id="btnRedo" title="Redo (Shift+Cmd+Z)">↷</button>
+  <button id="btnCompare" title="Switch the synth to the original sound and back (` key)">A/B: edited</button>
+  <button id="btnRevert" title="Restore all parameters to their original values">Reset edits</button>
+  <span class="kbd muted" id="kbdInfo" title="Keys A W S E D F T G Y H U J K O L P play notes on the MiniNova; Z/X change octave; Esc silences">♪ keyboard: A…L, Z/X octave, Esc</span>
 </div>
 
 <nav id="tabs"></nav>
-<div id="panel"><div class="empty">Нажмите «Взять текущий звук», выберите патч из слота или пака, или переключитесь в режим «В слот».</div></div>
+<div id="panel"><div class="empty">Press “Grab current sound”, pick a patch from a slot or a pack, or switch to “To slot” mode.</div></div>
 
-<footer><details><summary>Журнал</summary><pre id="log"></pre></details></footer>
+<footer><details><summary>Log</summary><pre id="log"></pre></details></footer>
 
 <dialog id="dlg">
   <form method="dialog">
     <h3 id="dlgTitle"></h3>
     <div id="dlgBody"></div>
     <div class="dlg-actions">
-      <button value="cancel" formnovalidate>Отмена</button>
+      <button value="cancel" formnovalidate>Cancel</button>
       <button value="ok" id="dlgOk" class="warn">OK</button>
     </div>
   </form>

@@ -55,18 +55,18 @@ func readJSON(r *http.Request, v any) error {
 func decodePatch(h string) ([]byte, error) {
 	b, err := hex.DecodeString(h)
 	if err != nil {
-		return nil, fmt.Errorf("плохой hex: %w", err)
+		return nil, fmt.Errorf("bad hex: %w", err)
 	}
 	return b, ValidatePatch(b)
 }
 
 func parseSlot(bs, ss string) (int, int, error) {
 	if len(bs) != 1 || bs[0] < 'A' || bs[0] >= 'A'+NumBanks {
-		return 0, 0, errors.New("банк должен быть A, B или C")
+		return 0, 0, errors.New("bank must be A, B or C")
 	}
 	s, err := strconv.Atoi(ss)
 	if err != nil || s < 0 || s >= BankSize {
-		return 0, 0, errors.New("слот должен быть 0..127")
+		return 0, 0, errors.New("slot must be 0..127")
 	}
 	return int(bs[0] - 'A'), s, nil
 }
@@ -124,7 +124,7 @@ func (a *App) hSaveFile(w http.ResponseWriter, r *http.Request) {
 	for i, h := range req.Patches {
 		m, err := decodePatch(h)
 		if err != nil {
-			fail(w, 400, fmt.Errorf("патч %d: %w", i, err))
+			fail(w, 400, fmt.Errorf("patch %d: %w", i, err))
 			return
 		}
 		msgs = append(msgs, m)
@@ -138,7 +138,7 @@ func (a *App) hSaveFile(w http.ResponseWriter, r *http.Request) {
 
 func (a *App) hSynth(w http.ResponseWriter, _ *http.Request) { writeJSON(w, a.SynthView()) }
 
-// hSlot отдаёт патч из кэша; с fresh=1 перечитывает его из синтезатора.
+// hSlot returns a patch from the cache; with fresh=1 it re-reads it from the synth.
 func (a *App) hSlot(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
 	bank, slot, err := parseSlot(q.Get("bank"), q.Get("slot"))
@@ -149,7 +149,7 @@ func (a *App) hSlot(w http.ResponseWriter, r *http.Request) {
 	m := a.SlotPatch(bank, slot)
 	if m == nil || q.Get("fresh") == "1" {
 		if !a.synth.Connected() {
-			fail(w, 409, errors.New("слот ещё не прочитан, а синтезатор не подключён"))
+			fail(w, 409, errors.New("slot has not been read yet and the synth is not connected"))
 			return
 		}
 		m, err = a.synth.ReadSlot(bank, slot)
@@ -215,7 +215,7 @@ func (a *App) hWrite(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if !a.synth.Connected() {
-		fail(w, 409, errors.New("синтезатор не подключён"))
+		fail(w, 409, errors.New("synth is not connected"))
 		return
 	}
 	var items []WriteItem
@@ -248,7 +248,7 @@ func (a *App) hSaveCapture(w http.ResponseWriter, _ *http.Request) {
 	writeJSON(w, map[string]any{"ok": true, "path": rel})
 }
 
-// hSynthAll отдаёт всю известную память синтезатора: 384 hex-строки ("" — слот не прочитан).
+// hSynthAll returns all known synth memory: 384 hex strings ("" means the slot has not been read).
 func (a *App) hSynthAll(w http.ResponseWriter, _ *http.Request) {
 	a.mu.Lock()
 	out := make([]string, NumSlots)
@@ -262,7 +262,7 @@ func (a *App) hSynthAll(w http.ResponseWriter, _ *http.Request) {
 	writeJSON(w, v)
 }
 
-// hMidi отправляет короткие канальные сообщения (ноты, CC) — для игры с клавиатуры компьютера.
+// hMidi sends short channel messages (notes, CC) so the computer keyboard can play the synth.
 func (a *App) hMidi(w http.ResponseWriter, r *http.Request) {
 	var req struct {
 		Msgs [][]int `json:"msgs"`
@@ -273,13 +273,13 @@ func (a *App) hMidi(w http.ResponseWriter, r *http.Request) {
 	}
 	for _, m := range req.Msgs {
 		if len(m) < 2 || len(m) > 3 || m[0] < 0x80 || m[0] > 0xEF {
-			fail(w, 400, errors.New("разрешены только канальные сообщения (ноты, CC)"))
+			fail(w, 400, errors.New("only channel messages (notes, CC) are allowed"))
 			return
 		}
 		b := make([]byte, len(m))
 		for i, x := range m {
 			if (i > 0 && (x < 0 || x > 0x7F)) || x < 0 || x > 0xFF {
-				fail(w, 400, errors.New("байт вне диапазона"))
+				fail(w, 400, errors.New("byte out of range"))
 				return
 			}
 			b[i] = byte(x)

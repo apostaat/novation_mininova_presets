@@ -2,11 +2,11 @@ BIN := bin/mininova
 
 .PHONY: run synthesize build test clean
 
-# раскладка памяти и библиотекарь
+# memory layout and librarian
 run: build
 	./$(BIN) -dir .
 
-# пульт: крутим звук MiniNova с компьютера (можно запускать одновременно с run)
+# console: tweak the MiniNova sound from the computer (can run alongside `run`)
 synthesize: build
 	./$(BIN) -dir . -addr 127.0.0.1:8766 -open /synth.html
 

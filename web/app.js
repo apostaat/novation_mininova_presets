@@ -1,7 +1,7 @@
 'use strict';
 /* global Codec */
-// Раскладка памяти MiniNova: слева паки, справа 384 слота (банки A/B/C).
-// Патчи из паков кладутся в слоты раскладки, изменения копятся и записываются в синтезатор одной кнопкой.
+// MiniNova memory layout: packs on the left, 384 slots (banks A/B/C) on the right.
+// Patches from packs are placed into layout slots; changes accumulate and are written to the synth with one button.
 const $ = s => document.querySelector(s);
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
 const BANKS = ['A', 'B', 'C'], NSLOTS = 384;
@@ -22,23 +22,23 @@ function toast(text, err) {
 }
 const guard = fn => async (...a) => { try { return await fn(...a); } catch (e) { toast(e.message, true); } };
 
-// ---------------------------------------------------------------- состояние
+// ---------------------------------------------------------------- state
 const S = {
   params: [],
-  files: [],           // сводка библиотеки
+  files: [],           // library summary
   open: {},            // path → {path, items:[{name,hex,orig}], dirty}
-  synth: new Array(NSLOTS).fill(''), // что сейчас в синтезаторе (hex, '' — неизвестно)
+  synth: new Array(NSLOTS).fill(''), // what the synth holds now (hex, '' = unknown)
   backupDone: false, capture: 0,
-  plan: {},            // слот → hex: что будет записано
+  plan: {},            // slot → hex: what will be written
   pack: null,          // {kind:'file', path} | {kind:'search', q, refs:[{path,i,name}]}
   packSel: new Set(), packAnchor: -1, packFocus: -1,
   laySel: new Set(), layAnchor: -1, cursor: 0,
   status: null, lastJobSeq: 0,
 };
 
-// ---------------------------------------------------------------- план (раскладка)
-// samePatch сравнивает содержимое (имя + параметры), не заголовок. Если в патче арпеджиатор
-// «не задан» (байт 325 = 0 или 64), синтезатор подставляет свои значения в 324..326 — их не сравниваем.
+// ---------------------------------------------------------------- plan (layout)
+// samePatch compares content (name + parameters), not the header. If the patch's arpeggiator is
+// "unset" (byte 325 = 0 or 64), the synth substitutes its own values in 324..326, so those are skipped.
 function samePatch(planHex, synthHex) {
   if (!planHex || !synthHex) return false;
   const b325 = parseInt(planHex.substr(325 * 2, 2), 16);
@@ -50,10 +50,10 @@ const isChanged = i => S.plan[i] !== undefined && !samePatch(S.plan[i], S.synth[
 const changedSlots = () => Object.keys(S.plan).map(Number).filter(isChanged).sort((a, b) => a - b);
 function setPlan(i, hex) { if (samePatch(hex, S.synth[i])) delete S.plan[i]; else S.plan[i] = hex; }
 function prunePlan() { for (const k of Object.keys(S.plan)) if (samePatch(S.plan[k], S.synth[k])) delete S.plan[k]; }
-function savePlan() { try { localStorage.setItem(PLAN_KEY, JSON.stringify(S.plan)); } catch (e) { /* переполнение — не критично */ } }
+function savePlan() { try { localStorage.setItem(PLAN_KEY, JSON.stringify(S.plan)); } catch (e) { /* quota exceeded — not critical */ } }
 function loadPlan() { try { S.plan = JSON.parse(localStorage.getItem(PLAN_KEY) || '{}'); } catch (e) { S.plan = {}; } }
 
-// ---------------------------------------------------------------- диалог
+// ---------------------------------------------------------------- dialog
 function ask({ title, body, ok = 'OK', danger = true, input }) {
   const dlg = $('#dlg');
   $('#dlgTitle').textContent = title;
@@ -67,13 +67,13 @@ function ask({ title, body, ok = 'OK', danger = true, input }) {
   return new Promise(res => { dlg.onclose = () => res(dlg.returnValue === 'ok' ? (inp ? inp.value : true) : null); });
 }
 
-// ---------------------------------------------------------------- паки
+// ---------------------------------------------------------------- packs
 async function loadFile(path) {
   if (S.open[path]) return S.open[path];
   const j = await api('GET', '/api/file?path=' + encodeURIComponent(path));
   return (S.open[path] = { path, dirty: false, items: (j.patches || []).map(p => ({ name: p.name, hex: p.hex, orig: p.hex })) });
 }
-// элементы текущего списка паков: [{name, path, i, edited}]
+// rows of the current pack list: [{name, path, i, edited}]
 function packRows() {
   const p = S.pack; if (!p) return [];
   if (p.kind === 'file') {
@@ -87,7 +87,7 @@ async function hexOfRef(r) { return (await loadFile(r.path)).items[r.i].hex; }
 function renderPackSelect() {
   const s = $('#packSelect'), cur = S.pack && S.pack.kind === 'file' ? S.pack.path : '';
   s.textContent = '';
-  if (!cur) s.append(Object.assign(el('option', '', S.pack ? '— результаты поиска —' : '— выберите пак —'), { value: '' }));
+  if (!cur) s.append(Object.assign(el('option', '', S.pack ? '— search results —' : '— choose a pack —'), { value: '' }));
   for (const f of S.files) {
     const o = el('option', '', `${f.path.replace(/\.syx$/i, '')}  (${f.count})` + (S.open[f.path] && S.open[f.path].dirty ? ' •' : ''));
     o.value = f.path; s.append(o);
@@ -113,7 +113,7 @@ function renderPack() {
     list.append(d);
   });
   const f = S.pack && S.pack.kind === 'file' ? S.open[S.pack.path] : null;
-  $('#packInfo').textContent = !S.pack ? '' : (S.pack.kind === 'search' ? `найдено: ${rows.length}` : `${rows.length} патчей`) + (S.packSel.size ? ` · выделено ${S.packSel.size}` : '');
+  $('#packInfo').textContent = !S.pack ? '' : (S.pack.kind === 'search' ? `found: ${rows.length}` : `${rows.length} patches`) + (S.packSel.size ? ` · ${S.packSel.size} selected` : '');
   $('#packSave').hidden = !(f && f.dirty);
   updatePlaceHint();
 }
@@ -121,17 +121,17 @@ function updatePackSelClasses() {
   const ch = $('#packList').children;
   for (let k = 0; k < ch.length; k++) ch[k].classList.toggle('sel', S.packSel.has(k));
   const rows = packRows();
-  $('#packInfo').textContent = !S.pack ? '' : (S.pack.kind === 'search' ? `найдено: ${rows.length}` : `${rows.length} патчей`) + (S.packSel.size ? ` · выделено ${S.packSel.size}` : '');
+  $('#packInfo').textContent = !S.pack ? '' : (S.pack.kind === 'search' ? `found: ${rows.length}` : `${rows.length} patches`) + (S.packSel.size ? ` · ${S.packSel.size} selected` : '');
   updatePlaceHint();
 }
 function updatePlaceHint() {
   const n = S.packSel.size;
   $('#btnPlace').disabled = !n;
   $('#btnPlaceAll').disabled = !(S.pack && packRows().length);
-  $('#placeHint').textContent = `с ${slotLabel(S.cursor)}` + (n ? ` по ${slotLabel(Math.min(NSLOTS - 1, S.cursor + n - 1))}` : '');
+  $('#placeHint').textContent = `from ${slotLabel(S.cursor)}` + (n ? ` to ${slotLabel(Math.min(NSLOTS - 1, S.cursor + n - 1))}` : '');
 }
 
-// выделение мышью/клавишами (общая логика для пака и раскладки)
+// mouse/keyboard selection (shared by the pack list and the layout)
 function applyClick(set, anchor, k, e) {
   if (e.shiftKey && anchor >= 0) {
     if (!(e.metaKey || e.ctrlKey)) set.clear();
@@ -190,13 +190,13 @@ $('#search').oninput = () => {
   }, 150);
 };
 
-// ---------------------------------------------------------------- раскладка
+// ---------------------------------------------------------------- layout
 function renderLayout() {
   const box = $('#banks'); box.textContent = '';
   for (let b = 0; b < 3; b++) {
     const col = el('div', 'bank'), h = el('h4');
     let n = 0; for (let s = 0; s < 128; s++) if (isChanged(b * 128 + s)) n++;
-    h.append(el('span', '', 'Банк ' + BANKS[b]), el('span', 'n', n ? `изменено ${n}` : ''));
+    h.append(el('span', '', 'Bank ' + BANKS[b]), el('span', 'n', n ? `${n} changed` : ''));
     const list = el('div', 'list'); list.tabIndex = 0;
     for (let s = 0; s < 128; s++) list.append(slotRow(b * 128 + s));
     col.append(h, list); box.append(col);
@@ -206,7 +206,7 @@ function renderLayout() {
 function slotRow(i) {
   const d = el('div', 'row slot'), hex = slotHex(i);
   d.dataset.i = i; d.draggable = true;
-  d.append(el('span', 'i', String(i % 128).padStart(3, '0')), el('span', 'nm', hex ? nameOfHex(hex) : '(не прочитан)'));
+  d.append(el('span', 'i', String(i % 128).padStart(3, '0')), el('span', 'nm', hex ? nameOfHex(hex) : '(not read)'));
   if (isChanged(i) && S.synth[i]) d.append(el('span', 'old', nameOfHex(S.synth[i])));
   d.classList.toggle('unknown', !hex);
   d.classList.toggle('changed', isChanged(i));
@@ -219,10 +219,10 @@ function refreshSlots(idxs) {
     const old = document.querySelector(`.slot[data-i="${i}"]`);
     if (old) old.replaceWith(slotRow(i));
   }
-  // счётчики в заголовках банков
+  // counters in the bank headers
   document.querySelectorAll('.bank h4 .n').forEach((n, b) => {
     let c = 0; for (let s = 0; s < 128; s++) if (isChanged(b * 128 + s)) c++;
-    n.textContent = c ? `изменено ${c}` : '';
+    n.textContent = c ? `${c} changed` : '';
   });
   updateLayoutInfo();
 }
@@ -235,8 +235,8 @@ function refreshSel() {
 }
 function updateLayoutInfo() {
   const n = changedSlots().length, known = S.synth.filter(Boolean).length;
-  $('#layInfo').textContent = (known < NSLOTS ? `прочитано ${known}/384 · ` : '') + `выбран ${slotLabel(S.cursor)}` + (S.laySel.size > 1 ? ` (+${S.laySel.size - 1})` : '');
-  const w = $('#btnWrite'); w.textContent = n ? `Записать изменения (${n})` : 'Записать изменения';
+  $('#layInfo').textContent = (known < NSLOTS ? `${known}/384 read · ` : '') + `selected ${slotLabel(S.cursor)}` + (S.laySel.size > 1 ? ` (+${S.laySel.size - 1})` : '');
+  const w = $('#btnWrite'); w.textContent = n ? `Write changes (${n})` : 'Write changes';
   w.disabled = !n || !(S.status && S.status.connected) || (S.status && S.status.job.running);
   $('#btnRevertAll').disabled = !n;
   $('#btnRevertSel').disabled = ![...S.laySel].some(isChanged);
@@ -267,7 +267,7 @@ $('#banks').addEventListener('keydown', guard(async e => {
   else if (e.key === ' ') { e.preventDefault(); if (slotHex(S.cursor)) await auditionHex(slotHex(S.cursor), true); }
 }));
 
-// перетаскивание: из пака — положить подряд; внутри раскладки — переместить блок (вытесненные патчи меняются местами)
+// drag and drop: from a pack — place in a row; within the layout — move a block (displaced patches swap places)
 $('#banks').addEventListener('dragstart', e => {
   const row = e.target.closest('.slot'); if (!row) return;
   const i = +row.dataset.i;
@@ -292,7 +292,7 @@ $('#banks').addEventListener('drop', guard(async e => {
   else if (sl) moveSlots(JSON.parse(sl), at);
 }));
 
-// placeRefs кладёт патчи подряд, начиная со слота start
+// placeRefs places patches in a row starting at slot start
 async function placeRefs(refs, start) {
   if (!refs.length) return;
   const room = NSLOTS - start, n = Math.min(refs.length, room);
@@ -305,7 +305,7 @@ async function placeRefs(refs, start) {
   S.cursor = Math.min(NSLOTS - 1, start + n);
   refreshSlots(idxs); refreshSel();
   const d = document.querySelector(`.slot[data-i="${S.cursor}"]`); if (d) d.scrollIntoView({ block: 'nearest' });
-  toast(`Положено ${n}: ${slotLabel(start)}–${slotLabel(start + n - 1)}` + (refs.length > n ? `. Не поместилось ${refs.length - n}` : '') + '. В синтезатор пока ничего не записано.');
+  toast(`Placed ${n}: ${slotLabel(start)}–${slotLabel(start + n - 1)}` + (refs.length > n ? `. ${refs.length - n} did not fit` : '') + '. Nothing has been written to the synth yet.');
 }
 const placeSelected = guard(async () => {
   const rows = packRows();
@@ -314,7 +314,7 @@ const placeSelected = guard(async () => {
 const placeAll = guard(async () => {
   const rows = packRows(); if (!rows.length) return;
   const room = NSLOTS - S.cursor;
-  if (rows.length > room && !await ask({ title: 'Не всё поместится', body: `В паке ${rows.length} патчей, а от ${slotLabel(S.cursor)} до конца памяти ${room} слотов. Положить первые ${room}?`, ok: 'Положить', danger: false })) return;
+  if (rows.length > room && !await ask({ title: 'Not everything fits', body: `The pack has ${rows.length} patches, but there are only ${room} slots from ${slotLabel(S.cursor)} to the end of memory. Place the first ${room}?`, ok: 'Place', danger: false })) return;
   await placeRefs(rows, S.cursor);
 });
 
@@ -341,20 +341,20 @@ function revertSel() {
 $('#btnRevertSel').onclick = revertSel;
 $('#btnRevertAll').onclick = guard(async () => {
   const n = changedSlots().length;
-  if (!await ask({ title: 'Сбросить раскладку', body: `Отменить все ${n} запланированных изменений? Синтезатор это не затрагивает.`, ok: 'Сбросить' })) return;
+  if (!await ask({ title: 'Discard layout changes', body: `Discard all ${n} planned changes? The synth is not affected.`, ok: 'Discard' })) return;
   S.plan = {}; savePlan(); renderLayout();
 });
 $('#btnPlace').onclick = placeSelected;
 $('#btnPlaceAll').onclick = placeAll;
 
-// ---------------------------------------------------------------- запись
+// ---------------------------------------------------------------- writing
 $('#btnWrite').onclick = guard(async () => {
   const idxs = changedSlots(); if (!idxs.length) return;
   const lines = idxs.map(i => `${slotLabel(i)}  ${S.synth[i] ? nameOfHex(S.synth[i]).padEnd(16) : '?'.padEnd(16)} → ${nameOfHex(S.plan[i])}`).join('\n');
   const perBank = BANKS.map((b, k) => [b, idxs.filter(i => Math.floor(i / 128) === k).length]).filter(x => x[1]).map(([b, c]) => `${b}: ${c}`).join(', ');
-  const body = [`Будет перезаписано ${idxs.length} слотов (${perBank}). Займёт около ${Math.ceil(idxs.length * 0.3)} с.`, el('pre', '', lines)];
-  if (!S.backupDone) body.push(el('p', 'muted', 'Сначала вся память (384 патча) будет прочитана и сохранена в backups/. Если бэкап не удастся, запись не начнётся.'));
-  if (!await ask({ title: 'Записать раскладку в MiniNova', body, ok: `Записать ${idxs.length}` })) return;
+  const body = [`${idxs.length} slots will be overwritten (${perBank}). This takes about ${Math.ceil(idxs.length * 0.3)} s.`, el('pre', '', lines)];
+  if (!S.backupDone) body.push(el('p', 'muted', 'First the whole memory (384 patches) will be read and saved to backups/. If the backup fails, nothing is written.'));
+  if (!await ask({ title: 'Write layout to MiniNova', body, ok: `Write ${idxs.length}` })) return;
   await api('POST', '/api/synth/write', { items: idxs.map(i => ({ hex: S.plan[i], bank: BANKS[Math.floor(i / 128)], slot: i % 128 })) });
   await poll();
 });
@@ -363,28 +363,28 @@ $('#btnRead').onclick = guard(async () => { await api('POST', '/api/synth/backup
 
 $('#btnSaveLayout').onclick = guard(async () => {
   const missing = []; for (let i = 0; i < NSLOTS; i++) if (!slotHex(i)) missing.push(i);
-  if (missing.length) throw new Error(`Не прочитано ${missing.length} слотов. Сначала нажмите «Прочитать из синта».`);
+  if (missing.length) throw new Error(`${missing.length} slots have not been read. Press “Read from synth” first.`);
   const d = new Date(), p2 = x => String(x).padStart(2, '0');
-  const path = await ask({ title: 'Сохранить раскладку в файл', body: 'Все 384 слота в одном .syx (путь в папке библиотеки). Потом его можно разложить обратно кнопкой «весь пак →» от A000.', ok: 'Сохранить', danger: false, input: { value: `my-banks/layout-${d.getFullYear()}${p2(d.getMonth() + 1)}${p2(d.getDate())}-${p2(d.getHours())}${p2(d.getMinutes())}.syx` } });
+  const path = await ask({ title: 'Save layout to file', body: 'All 384 slots in one .syx (path inside the library folder). You can lay it back out later with “whole pack →” from A000.', ok: 'Save', danger: false, input: { value: `my-banks/layout-${d.getFullYear()}${p2(d.getMonth() + 1)}${p2(d.getDate())}-${p2(d.getHours())}${p2(d.getMinutes())}.syx` } });
   if (!path) return;
   const patches = []; for (let i = 0; i < NSLOTS; i++) { const m = Codec.fromHex(slotHex(i)); m[7] = 1; m[8] = 0; m[11] = Math.floor(i / 128) + 1; m[12] = i % 128; patches.push(Codec.toHex(m)); }
   await api('POST', '/api/file', { path, patches });
-  toast('Сохранено: ' + path); await refreshLibrary();
+  toast('Saved: ' + path); await refreshLibrary();
 });
 
-// ---------------------------------------------------------------- прослушивание
+// ---------------------------------------------------------------- audition
 let lastAud = '';
 async function auditionHex(hex, force) {
   if (!hex || !(S.status && S.status.connected)) return;
   if (!force && !$('#autoAudition').checked) return;
   if (!force && hex === lastAud) return;
   lastAud = hex;
-  try { await api('POST', '/api/synth/buffer', { hex }); } catch (e) { toast('Не удалось отправить в синтезатор: ' + e.message, true); }
+  try { await api('POST', '/api/synth/buffer', { hex }); } catch (e) { toast('Could not send to the synth: ' + e.message, true); }
 }
 async function auditionRef(r, force) { if (r) await auditionHex(await hexOfRef(r), force); }
 
-// ---------------------------------------------------------------- редактор (общий модуль editor.js)
-let E = null; // создаётся при старте
+// ---------------------------------------------------------------- editor (shared module editor.js)
+let E = null; // created at startup
 let edOrigin = null; // {kind:'file',path,i} | {kind:'slot',i} | {kind:'buffer'}
 function openEditor(hex, origin) {
   edOrigin = origin;
@@ -394,7 +394,7 @@ function openEditor(hex, origin) {
   $('#editor').hidden = false;
   E.load(Codec.fromHex(hex), Codec.fromHex(orig));
   $('#pName').value = Codec.nameOf(E.bytes);
-  $('#pOrigin').textContent = origin.kind === 'slot' ? 'слот ' + slotLabel(origin.i) + ' (раскладка)' : origin.kind === 'file' ? `${origin.path} #${origin.i}` : 'текущий звук синтезатора';
+  $('#pOrigin').textContent = origin.kind === 'slot' ? 'slot ' + slotLabel(origin.i) + ' (layout)' : origin.kind === 'file' ? `${origin.path} #${origin.i}` : 'current synth sound';
   $('#ePlace').hidden = origin.kind === 'slot';
   updateEditorButtons();
   if ($('#live').checked) auditionHex(hex, true);
@@ -407,7 +407,7 @@ document.addEventListener('keydown', e => {
   else if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'z' && e.target.tagName !== 'INPUT') { e.preventDefault(); if (e.shiftKey) E.redo(); else E.undo(); }
 });
 
-// правка сохраняется туда, откуда патч открыт: в файл пака (затем «Сохранить файл») или в слот раскладки
+// an edit goes back to where the patch came from: the pack file (then “Save file”) or the layout slot
 function commitEdit(bytes) {
   if (!edOrigin) return;
   const o = edOrigin, hex = Codec.toHex(bytes);
@@ -437,45 +437,45 @@ $('#pName').oninput = () => { if (edOrigin) E.setName($('#pName').value); };
 $('#ePlace').onclick = () => {
   const i = S.cursor, hex = Codec.toHex(E.bytes);
   setPlan(i, hex); savePlan(); refreshSlots([i]);
-  toast(`«${Codec.nameOf(E.bytes)}» положен в ${slotLabel(i)}. В синтезатор пока ничего не записано.`);
+  toast(`“${Codec.nameOf(E.bytes)}” placed in ${slotLabel(i)}. Nothing has been written to the synth yet.`);
 };
 $('#packSave').onclick = guard(async () => {
   const f = S.open[S.pack.path];
   const mine = f.path.startsWith('my-banks/') || f.path.startsWith('captures/');
-  if (!mine && !await ask({ title: 'Перезаписать файл пака?', body: `«${f.path}» будет перезаписан. Старая версия сохранится в .mininova/trash.`, ok: 'Перезаписать' })) return;
+  if (!mine && !await ask({ title: 'Overwrite pack file?', body: `“${f.path}” will be overwritten. The old version will be kept in .mininova/trash.`, ok: 'Overwrite' })) return;
   await api('POST', '/api/file', { path: f.path, patches: f.items.map(x => x.hex) });
   f.items.forEach(x => { x.orig = x.hex; }); f.dirty = false;
-  toast('Сохранено: ' + f.path); renderPack(); await refreshLibrary();
+  toast('Saved: ' + f.path); renderPack(); await refreshLibrary();
 });
 
-// ---------------------------------------------------------------- верхняя панель
-$('#btnConnect').onclick = guard(async () => { await api('POST', '/api/connect'); await poll(); toast('MiniNova подключена'); });
+// ---------------------------------------------------------------- top bar
+$('#btnConnect').onclick = guard(async () => { await api('POST', '/api/connect'); await poll(); toast('MiniNova connected'); });
 $('#btnGrab').onclick = guard(async () => { const j = await api('POST', '/api/synth/buffer/read'); openEditor(j.hex, { kind: 'buffer' }); });
-$('#btnCapture').onclick = guard(async () => { const j = await api('POST', '/api/capture/save'); toast('Сохранено: ' + j.path); await refreshLibrary(); });
+$('#btnCapture').onclick = guard(async () => { const j = await api('POST', '/api/capture/save'); toast('Saved: ' + j.path); await refreshLibrary(); });
 $('#btnHelp').onclick = () => ask({
-  title: 'Как пользоваться', ok: 'Понятно', danger: false,
+  title: 'How to use', ok: 'Got it', danger: false,
   body: [
-    'Справа раскладка: все 384 слота MiniNova. Сначала там то, что сейчас в синтезаторе.',
-    'Выберите слот, с которого начинать, затем выделите патчи в паке слева (Shift/Cmd+клик, Cmd+A) и нажмите «→ в раскладку» (или Enter, или перетащите на слот). Патчи лягут подряд, а выбранный слот сдвинется дальше, так что следующий пак можно класть сразу.',
-    'Пак больше 128 патчей (например, бэкап на 384) переходит через границу банков: A127 → B000 → … → C127.',
-    'Внутри раскладки слоты можно перетаскивать: вытесненные патчи меняются местами с перемещёнными. Del возвращает выделенные слоты к тому, что в синтезаторе.',
-    'Изменённые слоты подсвечены, старое имя зачёркнуто. Ничего не пишется, пока вы не нажмёте «Записать изменения»: тогда записываются все изменённые слоты сразу, во всех банках. Перед первой записью за сессию автоматически делается полный бэкап в backups/.',
-    'Клик по патчу — прослушать (уходит в edit buffer, память не меняется). Двойной клик — редактор параметров.',
+    'On the right is the layout: all 384 MiniNova slots. It starts out showing what is in the synth now.',
+    'Pick the slot to start from, then select patches in a pack on the left (Shift/Cmd+click, Cmd+A) and press “→ to layout” (or Enter, or drag them onto a slot). The patches are placed in a row and the selected slot moves past them, so the next pack can follow right away.',
+    'A pack with more than 128 patches (for example, a 384-patch backup) continues across bank boundaries: A127 → B000 → … → C127.',
+    'Slots can be dragged within the layout: displaced patches swap places with the moved ones. Del reverts the selected slots to what is in the synth.',
+    'Changed slots are highlighted with the old name struck through. Nothing is written until you press “Write changes”; then all changed slots in all banks are written at once. A full backup to backups/ is taken automatically before the first write of each session.',
+    'Click a patch to audition it (it goes to the edit buffer, memory is not changed). Double-click to open the parameter editor.',
   ],
 });
 
-// ---------------------------------------------------------------- опрос состояния
+// ---------------------------------------------------------------- status polling
 async function poll() {
   let st;
-  try { st = await api('GET', '/api/status'); } catch (e) { $('#conn').textContent = 'нет связи с утилитой'; $('#conn').className = 'conn off'; return; }
+  try { st = await api('GET', '/api/status'); } catch (e) { $('#conn').textContent = 'no connection to the tool'; $('#conn').className = 'conn off'; return; }
   S.status = st;
   const c = $('#conn');
   if (st.connected) {
     const id = st.identity;
-    c.textContent = st.port + (id ? ` · канал ${id.channel}` + (id.protect ? ' · ⚠ Protect включён' : '') : ' · не отвечает');
-    c.title = id ? `Ответ на идентификацию: ${id.raw}` : '';
+    c.textContent = st.port + (id ? ` · channel ${id.channel}` + (id.protect ? ' · ⚠ Protect is on' : '') : ' · not responding');
+    c.title = id ? `Identify reply: ${id.raw}` : '';
     c.className = 'conn on' + (st.identity && st.identity.protect ? ' warn' : '');
-  } else { c.textContent = 'не подключено'; c.className = 'conn off'; }
+  } else { c.textContent = 'not connected'; c.className = 'conn off'; }
   const job = st.job, jb = $('#job');
   $('#btnRead').disabled = !st.connected || job.running;
   $('#btnGrab').disabled = !st.connected || job.running;
@@ -500,7 +500,7 @@ let lastSynthTxt = '';
 async function refreshSynth(force) {
   const j = await api('GET', '/api/synth/all');
   S.backupDone = j.backupDone;
-  if (j.capture !== S.capture) { S.capture = j.capture; $('#btnCapture').hidden = !j.capture; $('#btnCapture').textContent = `Сохранить принятые дампы (${j.capture})`; }
+  if (j.capture !== S.capture) { S.capture = j.capture; $('#btnCapture').hidden = !j.capture; $('#btnCapture').textContent = `Save received dumps (${j.capture})`; }
   const txt = j.slots.join('');
   if (!force && txt === lastSynthTxt) return;
   lastSynthTxt = txt;
@@ -512,7 +512,7 @@ async function refreshLibrary() {
   renderPackSelect();
 }
 
-// ---------------------------------------------------------------- старт
+// ---------------------------------------------------------------- startup
 (async () => {
   S.params = await (await fetch('params.json')).json();
   E = createEditor({ tabsEl: $('#tabs'), panelEl: $('#panel'), params: S.params, onChange: commitEdit });

@@ -1,41 +1,41 @@
 'use strict';
-// Кодек параметров патча MiniNova (526 байт).
-// Таблица параметров web/params.json взята из MininovaLiteEditor (MIT, github.com/hunterboo/MininovaLiteEditor).
+// Parameter codec for MiniNova patches (526 bytes).
+// The parameter table web/params.json comes from MininovaLiteEditor (MIT, github.com/hunterboo/MininovaLiteEditor).
 (function (root) {
   const NAME_OFF = 15, NAME_LEN = 16, PATCH_LEN = 526;
 
-  // ---- группировка: [вкладка, раздел]
+  // ---- grouping: [tab, section]
   const ENV_NAMES = { 1: 'Env 1 · Amp', 2: 'Env 2 · Filter' };
   const RULES = [
-    [/^voice-/, () => ['Осцилляторы', 'Voice']],
-    [/^osc-(vibrato|drift|phase|fixed)/, () => ['Осцилляторы', 'Общие']],
-    [/^osc-(\d)-level$/, () => ['Микшер', 'Уровни']],
-    [/^osc-(\d)-/, m => ['Осцилляторы', 'Osc ' + m[1]]],
-    [/^(ring-mod|noise|pre-fx|post-fx)/, () => ['Микшер', 'Уровни']],
-    [/^filter-(routing|balance|freqlink|reslink)/, () => ['Фильтры', 'Маршрутизация']],
-    [/^filter-(\d)-/, m => ['Фильтры', 'Filter ' + m[1]]],
-    [/^env-(\d)-/, m => ['Огибающие', ENV_NAMES[m[1]] || 'Env ' + m[1]]],
+    [/^voice-/, () => ['Oscillators', 'Voice']],
+    [/^osc-(vibrato|drift|phase|fixed)/, () => ['Oscillators', 'General']],
+    [/^osc-(\d)-level$/, () => ['Mixer', 'Levels']],
+    [/^osc-(\d)-/, m => ['Oscillators', 'Osc ' + m[1]]],
+    [/^(ring-mod|noise|pre-fx|post-fx)/, () => ['Mixer', 'Levels']],
+    [/^filter-(routing|balance|freqlink|reslink)/, () => ['Filters', 'Routing']],
+    [/^filter-(\d)-/, m => ['Filters', 'Filter ' + m[1]]],
+    [/^env-(\d)-/, m => ['Envelopes', ENV_NAMES[m[1]] || 'Env ' + m[1]]],
     [/^lfo-(\d)-/, m => ['LFO', 'LFO ' + m[1]]],
-    [/^mod-(\d+)-/, m => ['Мод-матрица', 'Slot ' + m[1]]],
-    [/^tweak-/, () => ['Tweak', 'Назначения ручек Tweak']],
-    [/^(fx-pan|fx-routing|fx-feedback)/, () => ['Эффекты', 'Общие']],
-    [/^fx-(\d+)-/, m => ['Эффекты', 'FX слот ' + m[1]]],
-    [/^eq-/, () => ['Эффекты', 'EQ']],
-    [/^compres-(\d)/, m => ['Эффекты', 'Compressor ' + m[1]]],
-    [/^distort-(\d)/, m => ['Эффекты', 'Distortion ' + m[1]]],
-    [/^delay-(\d)/, m => ['Эффекты', 'Delay ' + m[1]]],
-    [/^reverb-(\d)/, m => ['Эффекты', 'Reverb ' + m[1]]],
-    [/^(chorus|chrous)-(\d)/, m => ['Эффекты', 'Chorus ' + m[2]]],
-    [/^arp-/, () => ['Arp / Gator', 'Арпеджиатор']],
+    [/^mod-(\d+)-/, m => ['Mod Matrix', 'Slot ' + m[1]]],
+    [/^tweak-/, () => ['Tweak', 'Tweak knob assignments']],
+    [/^(fx-pan|fx-routing|fx-feedback)/, () => ['Effects', 'General']],
+    [/^fx-(\d+)-/, m => ['Effects', 'FX slot ' + m[1]]],
+    [/^eq-/, () => ['Effects', 'EQ']],
+    [/^compres-(\d)/, m => ['Effects', 'Compressor ' + m[1]]],
+    [/^distort-(\d)/, m => ['Effects', 'Distortion ' + m[1]]],
+    [/^delay-(\d)/, m => ['Effects', 'Delay ' + m[1]]],
+    [/^reverb-(\d)/, m => ['Effects', 'Reverb ' + m[1]]],
+    [/^(chorus|chrous)-(\d)/, m => ['Effects', 'Chorus ' + m[2]]],
+    [/^arp-/, () => ['Arp / Gator', 'Arpeggiator']],
     [/^gator-/, () => ['Arp / Gator', 'Gator']],
-    [/^vocoder-spectrum/, () => ['Вокодер', 'Спектр']],
-    [/^vocoder-/, () => ['Вокодер', 'Vocoder']],
-    [/^chorder-/, () => ['Вокодер', 'Chorder']],
-    [/^vocal-tune/, () => ['Вокодер', 'Vocal Tune']],
+    [/^vocoder-spectrum/, () => ['Vocoder', 'Spectrum']],
+    [/^vocoder-/, () => ['Vocoder', 'Vocoder']],
+    [/^chorder-/, () => ['Vocoder', 'Chorder']],
+    [/^vocal-tune/, () => ['Vocoder', 'Vocal Tune']],
   ];
   function groupOf(p) {
     for (const [re, fn] of RULES) { const m = p.id.match(re); if (m) return fn(m); }
-    return ['Прочее', 'Прочее'];
+    return ['Other', 'Other'];
   }
   function labelOf(p) {
     if (/^env-\d-decay-slope$/.test(p.id)) return 'Decay Slope';
@@ -44,7 +44,7 @@
     return p.label || p.id;
   }
 
-  // ---- арпеджиатор хранит swing и length в особом виде (байты 324/325)
+  // ---- the arpeggiator stores swing and length in a special way (bytes 324/325)
   const arpUnwritten = d => d[325] === 64 || d[325] === 0;
 
   function get(p, d) {
@@ -63,7 +63,7 @@
     return { lo, hi };
   }
 
-  // put записывает значение v в патч d (на месте). Возвращает true, если байты изменились.
+  // put writes value v into patch d (in place). Returns true if any bytes changed.
   function put(p, d, v) {
     const b = bounds(p);
     v = Math.min(b.hi, Math.max(b.lo, Math.round(v)));
@@ -86,7 +86,7 @@
     return String(v);
   }
 
-  // ---- имя
+  // ---- name
   function nameOf(d) {
     let s = '';
     for (let i = NAME_OFF; i < NAME_OFF + NAME_LEN; i++) { const c = d[i]; s += c >= 32 && c < 127 ? String.fromCharCode(c) : ' '; }
@@ -108,7 +108,7 @@
     return d;
   }
 
-  // ---- раскладка: вкладка → раздел → параметры (в порядке таблицы)
+  // ---- layout: tab → section → parameters (in table order)
   function layout(params) {
     const tabs = new Map();
     for (const p of params) {

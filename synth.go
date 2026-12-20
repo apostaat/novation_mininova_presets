@@ -12,11 +12,11 @@ import (
 	_ "gitlab.com/gomidi/midi/v2/drivers/rtmididrv"
 )
 
-// Сообщения-запросы MiniNova/UltraNova (проверены на железе):
+// MiniNova/UltraNova request messages (verified on hardware):
 //
-//	7F 60 21 00 00 00 00  — идентификация, ответ 7F 20 …
-//	7F 40 21 00 00 00 00  — дамп edit buffer
-//	7F 41 00 00 00 BB PP  — дамп патча из банка BB (1..3), слота PP
+//	7F 60 21 00 00 00 00  — identify, reply 7F 20 …
+//	7F 40 21 00 00 00 00  — dump the edit buffer
+//	7F 41 00 00 00 BB PP  — dump the patch in bank BB (1..3), slot PP
 var (
 	reqIdentify = []byte{0x60, 0x21, 0, 0, 0, 0}
 	reqBuffer   = []byte{0x40, 0x21, 0, 0, 0, 0}
@@ -24,7 +24,7 @@ var (
 
 const (
 	replyTimeout = 1500 * time.Millisecond
-	writeGap     = 250 * time.Millisecond // пауза после записи патча во флеш
+	writeGap     = 250 * time.Millisecond // pause after a patch is written to flash
 )
 
 func wrapSysex(body []byte) []byte {
@@ -36,7 +36,7 @@ func wrapSysex(body []byte) []byte {
 type Identity struct {
 	Raw      string `json:"raw"`
 	Channel  int    `json:"channel"`
-	Protect  int    `json:"protect"` // байт 11 ответа; 1 — похоже, защита памяти включена
+	Protect  int    `json:"protect"` // byte 11 of the reply; 1 means memory protection is on
 	Firmware string `json:"firmware"`
 }
 
@@ -45,9 +45,9 @@ type waiter struct {
 	ch    chan []byte
 }
 
-// Synth — соединение с MiniNova по USB-MIDI.
+// Synth is a USB-MIDI connection to a MiniNova.
 type Synth struct {
-	mu       sync.Mutex // защищает поля соединения и waiter
+	mu       sync.Mutex // guards the connection fields and waiter
 	in       drivers.In
 	out      drivers.Out
 	send     func(midi.Message) error
@@ -56,10 +56,10 @@ type Synth struct {
 	sysexBuf []byte
 	portName string
 
-	opMu sync.Mutex // одна операция обмена с синтезатором за раз
+	opMu sync.Mutex // one synth exchange at a time
 
-	// OnUnsolicited вызывается для дампов, которые пришли без запроса
-	// (например, пользователь нажал Dump на самом синтезаторе).
+	// OnUnsolicited is called for dumps that arrive without a request
+	// (for example, the user pressed Dump on the synth itself).
 	OnUnsolicited func([]byte)
 }
 
@@ -85,7 +85,7 @@ func ListPorts() (ins, outs []string) {
 	return
 }
 
-// Connect ищет порты, в имени которых есть match (без учёта регистра).
+// Connect looks for ports whose name contains match (case-insensitive).
 func (s *Synth) Connect(match string) error {
 	s.Disconnect()
 	match = strings.ToLower(match)
@@ -105,16 +105,16 @@ func (s *Synth) Connect(match string) error {
 	}
 	if in == nil || out == nil {
 		ins, outs := ListPorts()
-		return fmt.Errorf("порт %q не найден (входы: %v, выходы: %v)", match, ins, outs)
+		return fmt.Errorf("port %q not found (inputs: %v, outputs: %v)", match, ins, outs)
 	}
 	stop, err := midi.ListenTo(in, s.receive, midi.UseSysEx())
 	if err != nil {
-		return fmt.Errorf("не удалось открыть вход %s: %w", in, err)
+		return fmt.Errorf("could not open input %s: %w", in, err)
 	}
 	send, err := midi.SendTo(out)
 	if err != nil {
 		stop()
-		return fmt.Errorf("не удалось открыть выход %s: %w", out, err)
+		return fmt.Errorf("could not open output %s: %w", out, err)
 	}
 	s.mu.Lock()
 	s.in, s.out, s.send, s.stop, s.portName = in, out, send, stop, strings.TrimSpace(out.String())
@@ -138,8 +138,8 @@ func (s *Synth) Disconnect() {
 	}
 }
 
-// receive собирает SysEx (на случай, если драйвер отдаёт его кусками) и
-// отдаёт его ожидающему запросу или в OnUnsolicited.
+// receive reassembles SysEx (in case the driver delivers it in chunks) and
+// hands it to the pending request or to OnUnsolicited.
 func (s *Synth) receive(msg midi.Message, _ int32) {
 	b := []byte(msg)
 	if len(b) == 0 {
@@ -153,7 +153,7 @@ func (s *Synth) receive(msg midi.Message, _ int32) {
 		s.sysexBuf = append(s.sysexBuf, b...)
 	default:
 		s.mu.Unlock()
-		return // обычные ноты/CC нам не нужны
+		return // regular notes/CC are not needed here
 	}
 	if s.sysexBuf[len(s.sysexBuf)-1] != 0xF7 {
 		s.mu.Unlock()
@@ -180,12 +180,12 @@ func (s *Synth) rawSend(m []byte) error {
 	send := s.send
 	s.mu.Unlock()
 	if send == nil {
-		return errors.New("синтезатор не подключён")
+		return errors.New("synth is not connected")
 	}
 	return send(midi.Message(m))
 }
 
-// request отправляет сообщение и ждёт ответ, удовлетворяющий match.
+// request sends a message and waits for a reply that satisfies match.
 func (s *Synth) request(m []byte, match func([]byte) bool) ([]byte, error) {
 	w := &waiter{match: match, ch: make(chan []byte, 1)}
 	s.mu.Lock()
@@ -206,7 +206,7 @@ func (s *Synth) request(m []byte, match func([]byte) bool) ([]byte, error) {
 			s.waiter = nil
 		}
 		s.mu.Unlock()
-		return nil, errors.New("синтезатор не ответил")
+		return nil, errors.New("synth did not reply")
 	}
 }
 
@@ -246,7 +246,7 @@ func (s *Synth) ReadSlot(bank, slot int) ([]byte, error) {
 	return s.readSlot(bank, slot)
 }
 
-// ReadAll читает все 384 слота. progress(i) вызывается после каждого.
+// ReadAll reads all 384 slots. progress(i) is called after each one.
 func (s *Synth) ReadAll(progress func(done int)) ([][]byte, error) {
 	s.opMu.Lock()
 	defer s.opMu.Unlock()
@@ -271,12 +271,12 @@ func (s *Synth) ReadAll(progress func(done int)) ([][]byte, error) {
 	return all, nil
 }
 
-// SendBuffer отправляет патч в edit buffer: звук меняется сразу, память не трогается.
+// SendBuffer sends a patch to the edit buffer: the sound changes at once, memory is untouched.
 func (s *Synth) SendBuffer(p []byte) error {
 	return s.rawSend(ToEditBuffer(p))
 }
 
-// WriteSlot записывает патч в слот и перечитывает его для проверки.
+// WriteSlot stores a patch in a slot and reads it back to verify.
 func (s *Synth) WriteSlot(p []byte, bank, slot int) ([]byte, error) {
 	s.opMu.Lock()
 	defer s.opMu.Unlock()
@@ -286,10 +286,10 @@ func (s *Synth) WriteSlot(p []byte, bank, slot int) ([]byte, error) {
 	time.Sleep(writeGap)
 	back, err := s.readSlot(bank, slot)
 	if err != nil {
-		return nil, fmt.Errorf("записано, но не удалось перечитать %s для проверки: %w", SlotLabel(bank, slot), err)
+		return nil, fmt.Errorf("written, but could not read %s back to verify: %w", SlotLabel(bank, slot), err)
 	}
 	if !SamePatchContent(back, p) {
-		return back, fmt.Errorf("после записи в %s синтезатор вернул другой патч (%q). Скорее всего, включена защита памяти: Global → Protect → Off", SlotLabel(bank, slot), PatchName(back))
+		return back, fmt.Errorf("after writing %s the synth returned a different patch (%q). Memory protection is probably on: Global → Protect → Off", SlotLabel(bank, slot), PatchName(back))
 	}
 	return back, nil
 }
